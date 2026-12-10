@@ -82,13 +82,23 @@ function h = CaseStudyA_V3(varargin)
         'ColumnWidth',{395,'1x'}, 'RowHeight',{'1x'}, ...
         'Padding',10,'ColumnSpacing',10);
     
-    pnl = uipanel(main,'Title','Inputs','FontWeight','bold','Scrollable','on');
+    pnl = uipanel(main,'Title','Inputs','FontWeight','bold');
     pnl.Layout.Row = 1; pnl.Layout.Column = 1;
-    gL = uigridlayout(pnl,[28 2], ...
-        'RowHeight',repmat({36},1,28), ...
+
+    pnlBody = uigridlayout(pnl,[2 1],'RowHeight',{'1x','fit'});
+
+    numRowsForGL = 30;
+    gL = uigridlayout(pnlBody,[numRowsForGL 2], ...
+        'RowHeight',repmat({36},1,numRowsForGL), ...
         'ColumnWidth',{185,'1x'}, ...
-        'Padding',10,'RowSpacing',7,'ColumnSpacing',10, 'Scrollable', 'on');
-    
+        'Padding',10,'RowSpacing',7,'ColumnSpacing',10,'Scrollable','on');
+
+    numRowsForRunPnl = 2;
+    runPnl = uigridlayout(pnlBody,[numRowsForRunPnl 2], ...
+        'RowHeight',repmat({36},1,numRowsForRunPnl), ...
+        'ColumnWidth',{185,'1x'}, ...
+        'Padding',10,'RowSpacing',7,'ColumnSpacing',10);
+
     % General inputs
     uilabel(gL,'Text','Starting Portfolio ($):','HorizontalAlignment','right');
     inP0 = uieditfield(gL,'numeric','Value',P0_default,'Limits',[0 Inf]);
@@ -102,6 +112,12 @@ function h = CaseStudyA_V3(varargin)
     inThresh = uieditfield(gL,'text','Value','0, 250000, 500000, 1000000', ...
         'Tooltip','Comma-separated ending balance thresholds');
     
+    addHeader(gL,'Market Conditions');
+    uilabel(gL,'Text','Strength:','HorizontalAlignment','right');
+    inMarketStrength = rateInput(gL,params.mu,'Strength of market conditions');
+    uilabel(gL,'Text','Volatility:','HorizontalAlignment','right');
+    inMarketVolatility = rateInput(gL,params.sigma,'Volatility of market conditions');
+
     addHeader(gL,'4% Rule');
     uilabel(gL,'Text','Initial rate R0:','HorizontalAlignment','right');
     inR0 = rateInput(gL,params.R0,'Initial withdrawal as a fraction of original portfolio');
@@ -150,10 +166,15 @@ function h = CaseStudyA_V3(varargin)
     uilabel(gL,'Text','Payout ceiling:','HorizontalAlignment','right');
     inEndoCeil = rateInput(gL,params.endoCeil,'Maximum of beginning portfolio balance');
     
-    autoRun = uicheckbox(gL,'Text','Auto-run on change','Value',false);
+    autoRun = uicheckbox(runPnl,'Text','Auto-run on change','Value',false);
     autoRun.Layout.Column = [1 2];
-    runBtn = uibutton(gL,'Text','Run Simulation','FontWeight','bold');
+    runBtn = uibutton(runPnl,'Text','Run Simulation','FontWeight','bold');
     runBtn.Layout.Column = [1 2];
+    
+%    autoRun = uicheckbox(gL,'Text','Auto-run on change','Value',false);
+%    autoRun.Layout.Column = [1 2];
+%    runBtn = uibutton(gL,'Text','Run Simulation','FontWeight','bold');
+%    runBtn.Layout.Column = [1 2];
     
     %% Plots and text
     right = uigridlayout(main,[2 1], ...
@@ -173,9 +194,8 @@ function h = CaseStudyA_V3(varargin)
     ax_r_mc = uiaxes(g2);   title(ax_r_mc,'Market Returns (10th-90th %)');
     ax_g_mc = uiaxes(g2);   title(ax_g_mc,'Investment Gains (10th-90th %)');
     ax_w_mc = uiaxes(g2);   title(ax_w_mc,'Withdrawals (10th-90th %)');
-%    ax_bal_mc = uiaxes(g2); title(ax_bal_mc,'Ending Balances');
-    allAxes = [ax_r_1 ax_g_1 ax_w_1 ax_bal_1 ax_r_mc ax_g_mc ax_w_mc... %ax_bal_mc
-               ];
+    ax_bal_mc = uiaxes(g2); title(ax_bal_mc,'Ending Balances');
+    allAxes = [ax_r_1 ax_g_1 ax_w_1 ax_bal_1 ax_r_mc ax_g_mc ax_w_mc ax_bal_mc];
     for a = allAxes
         xlabel(a,'Year'); grid(a,'on');
     end
@@ -183,14 +203,16 @@ function h = CaseStudyA_V3(varargin)
     ylabel(ax_w_1,'Withdrawals ($)'); ylabel(ax_bal_1,'Balance ($)');
     ylabel(ax_r_mc,'Return'); ylabel(ax_g_mc,'Gains ($)');
     ylabel(ax_w_mc,'Withdrawals ($)');
-%    ylabel(ax_bal_mc,'Ending Balance ($)'); xlabel(ax_bal_mc,'Strategy');
+    ylabel(ax_bal_mc,'Ending Balance ($)'); xlabel(ax_bal_mc,'Strategy');
     
     outTxt = uitextarea(right,'Editable','off','FontName','Consolas');
     outTxt.Layout.Row = 2;
     setText(outTxt,'Run a simulation to see results...');
     
     % All input changes share the same callback.
-    controls = {inP0,inAge,inEndAge,inThresh,inR0,inL,inU,inUup,inUdown,inAlpha, ...
+    controls = {inP0,inAge,inEndAge,inThresh, ...
+        inMarketStrength,inMarketVolatility ...
+        inR0,inL,inU,inUup,inUdown,inAlpha, ...
         inGkR0,inGkBand,inGkAdjust,inGkFreeze,inDrawRate,inDrawBequest, ...
         inEndoRate,inEndoWeight,inEndoFloor,inEndoCeil};
     for k = 1:numel(controls)
@@ -203,6 +225,7 @@ function h = CaseStudyA_V3(varargin)
         h = struct();
         h.Fig = fig; h.Text = outTxt;
         h.Controls = struct('P0',inP0,'Age',inAge,'EndAge',inEndAge,'Thresh',inThresh, ...
+            'Market Strength',inMarketStrength,'Market Volatility',inMarketVolatility, ...
             'R0',inR0,'L',inL,'U',inU,'Uup',inUup,'Udown',inUdown, ...
             'Alpha',inAlpha,'GkR0',inGkR0,'GkBand',inGkBand, ...
             'GkAdjust',inGkAdjust,'GkFreeze',inGkFreeze, ...
@@ -212,7 +235,7 @@ function h = CaseStudyA_V3(varargin)
             'AutoRun',autoRun,'RunBtn',runBtn);
         h.Params = params;
         h.SinglePathAxes = struct('r',ax_r_1,'g',ax_g_1,'w',ax_w_1,'bal',ax_bal_1);
-%        h.SimsAxes = struct('r',ax_r_mc,'g',ax_g_mc,'w',ax_w_mc,'bal',ax_bal_mc);
+        h.SimsAxes = struct('r',ax_r_mc,'g',ax_g_mc,'w',ax_w_mc,'bal',ax_bal_mc);
     end
     
     %% Callbacks
@@ -227,6 +250,9 @@ function h = CaseStudyA_V3(varargin)
         age0 = round(inAge.Value);
         endAge = round(inEndAge.Value);
         years = max(0,endAge-age0);
+        mu = inMarketStrength.Value;
+        sigma = inMarketVolatility.Value;
+
         if years == 0
             setText(outTxt,'End Age must be greater than Start Age to simulate withdrawals.');
             return;
@@ -257,7 +283,8 @@ function h = CaseStudyA_V3(varargin)
 
         % Common random numbers: each method sees the same market outcomes.
         % Returns cannot be worse than -100%.
-        r1 = max(-1,p.mu+p.sigma*randn(1,years));
+        disp(['mu = ' num2str(mu) ' / sigma = ' num2str(sigma)]);
+        r1 = max(-1,mu+sigma*randn(1,years));
         bal1 = cell(1,K); with1 = cell(1,K); gain1 = cell(1,K);
         for k = 1:K
             [bal1{k},with1{k},gain1{k}] = simulate_path(P0,r1,p,modes{k});
@@ -271,7 +298,7 @@ function h = CaseStudyA_V3(varargin)
         plotMulti(ax_bal_1,0:years,bal1,labels,colors,'Portfolio Balances');
 
         simN = p.sim;
-        Rm = max(-1,p.mu+p.sigma*randn(simN,years));
+        Rm = max(-1,mu+sigma*randn(simN,years));
         balMat = cell(1,K); withMat = cell(1,K);
         gainMat = cell(1,K); reqMat = cell(1,K);
         for k = 1:K
@@ -291,7 +318,14 @@ function h = CaseStudyA_V3(varargin)
             end
         end
 
-        cla(ax_r_mc); hold(ax_r_mc,'on');
+        % Clear graph first.
+        delete(ax_r_mc.Children);
+        cla(ax_r_mc,'reset');
+        hold(ax_r_mc,'on');
+        title(ax_r_mc,'Market Returns (10th-90th %)');
+        xlabel(ax_r_mc,'Year'); ylabel(ax_r_mc,'Return'); grid(ax_r_mc,'on');
+
+        %cla(ax_r_mc); hold(ax_r_mc,'on');
         [medR,loR,hiR] = bands_from_matrix(Rm);
         fillBand(ax_r_mc,1:years,loR,hiR,[.5 .5 .5],.22,'10-90% band');
         plot(ax_r_mc,1:years,medR,'k','LineWidth',1.8,'DisplayName','Median');
@@ -304,26 +338,23 @@ function h = CaseStudyA_V3(varargin)
             endBal(:,k) = balMat{k}(:,end);
         end
 
-        % COMMENTED OUT the logic for the 'Ending Balance' violin graph
-        % contents.
-        % The graph itself was COMMENTED OUT above.
-%        violin_on_uiaxes(ax_bal_mc,num2cell(endBal,1),labels,colors);
-%        title(ax_bal_mc,sprintf('Ending Balances at Age %d',endAge));
-%
-%        % Keep a useful automatic scale without cropping out low outcomes.
-%        allEnd = sort(endBal(:));
-%        y90 = percentile_from_sorted(allEnd,90);
-%        y99 = percentile_from_sorted(allEnd,99);
-%        if y99 > 0
-%            ylim(ax_bal_mc,[0,max(1,1.15*y99)]);
-%        else
-%            ylim(ax_bal_mc,[0 1]);
-%        end
+        violin_on_uiaxes(ax_bal_mc,num2cell(endBal,1),labels,colors);
+        title(ax_bal_mc,sprintf('Ending Balances at Age %d',endAge));
+
+        % Keep a useful automatic scale without cropping out low outcomes.
+        allEnd = sort(endBal(:));
+        y90 = percentile_from_sorted(allEnd,90);
+        y99 = percentile_from_sorted(allEnd,99);
+        if y99 > 0
+            ylim(ax_bal_mc,[0,max(1,1.15*y99)]);
+        else
+            ylim(ax_bal_mc,[0 1]);
+        end
 
         lines = {};
         lines{end+1} = sprintf('%d independent market paths for each of %d strategies; ages %d to %d',simN,K,age0,endAge);
         lines{end+1} = sprintf('Model: mu=%.2f  sigma=%.2f  inflation=%.2f  (nominal returns, return-then-withdraw)', ...
-            p.mu,p.sigma,p.infl);
+            mu,sigma,p.infl);
         lines{end+1} = repmat('-',1,106);
         lines{end+1} = sprintf('%-19s %11s %11s %13s %15s %15s', ...
             'Strategy','At $0 at end','Early $0','Med end ($)','Med total W ($)','Any shortfall');
@@ -364,9 +395,9 @@ function h = CaseStudyA_V3(varargin)
         lines{end+1} = sprintf('Endowment: target %.3f%%, smoothing weight %.0f%%, payout band %.2f%%-%.2f%%', ...
             100*p.endoRate,100*p.endoWeight,100*p.endoFloor,100*p.endoCeil);
         setText(outTxt,lines);
-    end
+    end  % function runSim
 
-end % function CaseStudyA_V3
+end  % function CaseStudyA_V3
 
 %% Shared simulation engine
 function [bal,withdraw,gain,requested] = simulate_path(P0,returns,p,mode)
@@ -526,6 +557,12 @@ function plotMulti(ax,x,dataCell,labels,colors,heading)
 end
 
 function plotMultiBands(ax,x,dataCell,labels,colors,heading)
+    % Clear graph first.
+    delete(ax.Children);
+    cla(ax,'reset');
+    hold(ax,'on');
+    xlabel(ax,'Year'); grid(ax,'on');
+
     cla(ax); hold(ax,'on');
     handles = gobjects(1,numel(dataCell));
     for k = 1:numel(dataCell)
@@ -571,6 +608,11 @@ function hb = fillBand(ax,x,ylo,yhi,col,opacity,label)
 end
 
 function violin_on_uiaxes(ax,dataCell,labels,colors)
+    % Clear graph first.
+    delete(ax.Children);
+    cla(ax,'reset');
+    hold(ax,'on');
+
     K = numel(dataCell);
     cla(ax); hold(ax,'on');
     for k = 1:K
